@@ -1,207 +1,236 @@
-<h1 align="center">firstmate</h1>
-<p align="center">
-  <a
-    href="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue?style=flat-square"
-    ><img
-      alt="Platform"
-      src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue?style=flat-square"
-  /></a>
-  <a href="https://x.com/kunchenguid"
-    ><img
-      alt="X"
-      src="https://img.shields.io/badge/X-@kunchenguid-black?style=flat-square"
-  /></a>
-  <a href="https://discord.gg/Wsy2NpnZDu"
-    ><img
-      alt="Discord"
-      src="https://img.shields.io/discord/1439901831038763092?style=flat-square&label=discord"
-  /></a>
-</p>
+<h1 align="center">Firstmate Duo</h1>
 
-<h3 align="center">Talk to one agent. Ship with a crew.</h3>
+<h3 align="center">One captain, one primary Firstmate, one persistent Claude second mate, and the smallest effective isolated worker crew.</h3>
 
-<p align="center">
-  <img alt="firstmate - talk to one agent, ship with a crew" src="assets/banner.png" width="100%" />
-</p>
+> [!IMPORTANT]
+> Firstmate Duo is an independent MIT-licensed community distribution of [kunchenguid/firstmate](https://github.com/kunchenguid/firstmate).
+> It is not an official upstream Firstmate release and is not endorsed or supported by the upstream maintainers.
 
 ## What it is
 
-You can run one coding agent easily.
-But the moment you want three project tasks done in parallel - fixes, investigations, plans, audits - you become a tab-juggler: babysitting sessions, copy-pasting context between repos, forgetting which terminal had the failing test.
+Firstmate Duo is an agent distribution for developers who have native Claude Code access and OpenAI Codex subscription access through Pi.
+You talk only to the primary Firstmate.
+Normal remote-backed work follows one responsibility chain:
 
-firstmate flips the model.
-You talk to a single agent - the first mate - and it runs the crew for you: spawning autonomous agents in a visible session backend, giving each a clean git worktree, supervising them to completion, and handing you finished PRs, approved local merges, or standalone investigation reports.
-For larger fleets, you can opt in to persistent secondmates: second mates that are still ordinary direct reports, but run from their own isolated firstmate homes.
-
-firstmate is not a model, not a harness, not a skill, not an MCP server, and not a CLI.
-firstmate is an agent distro for running a crew of agents.
-An agent distro is a portable directory of instructions, skills, tooling, policies, and state conventions that turns a general-purpose agent into a specialized one.
-There is no app to install: the cloned repo is the distro - `AGENTS.md`, bundled firstmate skills, and helper scripts that any terminal coding agent can follow.
-Launching a supported harness inside it instantiates your first mate - and makes you the captain.
-
-## Features
-
-- **One liaison** - you talk only to the first mate; it dispatches, supervises, escalates only real decisions, and reports plain outcomes.
-- **A visible crew** - every crewmate works in its own tmux window, experimental herdr/zellij tab, cmux workspace, or Orca terminal you can watch or type into; the first mate reconciles.
-- **Disposable worktrees** - each task runs in a clean [treehouse](https://github.com/kunchenguid/treehouse) git worktree, or an Orca-managed worktree when `backend=orca`, so parallel work on one repo never collides.
-- **Two task shapes** - ship tasks deliver a change; scout tasks investigate, plan, reproduce, or audit and leave a report.
-- **Explicit project modes** - each project ships via `no-mistakes`, `direct-PR`, or `local-only`, with an optional `+yolo` autonomy flag.
-- **Optional secondmates** - opt in to persistent second mates that run from isolated firstmate homes with their own `FM_HOME`, state, projects, and session lock, supervising project clones or a project-less firstmate-repo domain, kept on the primary firstmate version by guarded local fast-forwards and checked for live agent processes at session start.
-- **Event-driven, zero-token supervision** - a bash watcher sleeps on the fleet and wakes the first mate only when something needs you; verified primary harnesses also get a turn-end backstop that blocks or follows up on a blind stop when work is under way and supervision is not live.
-- **Optional X mode** - opt in with one local `.env` token so firstmate can answer your public `@myfirstmate` mentions, act on normal reversible mention requests through the same lifecycle as chat requests, acknowledge spawned work, and post up to three public-safe completion follow-ups within seven days for genuine milestones and the final outcome without changing non-X behavior; dry-run preview records would-be replies and dismissals locally before go-live.
-- **Guarded by construction** - the first mate is read-only over your projects except for the guarded paths authorized by [hard rule 1](AGENTS.md#1-identity-and-prime-directives), with fleet sync's safe branch pruning remaining part of the fleet-sync exception; crewmates make every project change behind the configured merge authority.
-- **Restart-proof** - all state lives on disk and in the active session backend (tmux by hard default, herdr or cmux when selected or auto-detected, zellij/orca when explicitly selected); kill the session anytime and the next one reconciles, including confirmed-dead secondmate agents, and carries on.
-
-Full detail on every feature lives in [docs/architecture.md](docs/architecture.md).
-
-## Quick Start
-
-### Requirements
-
-- A verified agent harness: Claude Code, Grok, Pi, Codex, or OpenCode.
-- Git and the GitHub CLI, authenticated through `gh auth login`.
-- tmux, for the reference session backend.
-
-The first mate detects and offers to install everything else.
-
-### Recommended harnesses
-
-**Claude Code, Grok, and Pi are equal co-primary recommendations** for running the primary firstmate session.
-Claude Code and Grok use background-notify wake cycles; Pi uses its tracked primary watcher extension.
-All three have verified turn-end guard paths when launched with their documented setup.
-Pick whichever one matches your subscription and workflow.
-
-Codex and OpenCode are also verified and supported as primary harnesses; Codex uses bounded foreground checkpoints, and OpenCode uses a TUI plugin, so both carry more harness-specific supervision tradeoffs than the three co-primaries.
-
-### Install and launch
-
-```sh
-gh auth login
-git clone https://github.com/kunchenguid/firstmate
-cd firstmate
+```text
+captain -> native-Claude primary Firstmate -> persistent native-Claude second mate -> one isolated Claude or Pi/OpenAI-Codex worker
 ```
 
-Then launch one of the co-primary harnesses; AGENTS.md takes over from there:
+The primary owns intake, routing, captain decisions, and final reporting.
+The second mate owns one durable project or domain scope and supervises the work.
+An isolated worker performs each implementation, investigation, plan, reproduction, or audit.
+One worker is the normal crew size, with additional workers used only for genuinely independent subtasks.
 
-**Claude Code**
+Direct PR is the standard delivery path.
+The worker runs the project's relevant checks, pushes its feature branch, and opens a PR.
+Every PR merge still requires the captain's explicit approval.
+The no-mistakes pipeline remains available only when a project or task explicitly opts in.
+
+Firstmate Duo keeps unrelated upstream adapters where doing so lowers synchronization risk, but its supported product surface is deliberately narrower:
+
+- Claude models run only through native Claude Code.
+- OpenAI GPT and Codex models run only through Pi with an explicit `openai-codex/...` model path.
+- The standard setup does not require Grok, a Grok account, or the native Codex CLI.
+
+## Prerequisites
+
+Firstmate Duo currently targets macOS and Linux.
+Before setup, install and authenticate:
+
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) with native Claude access.
+- [Pi](https://pi.dev) with a ChatGPT Plus or Pro subscription available for OpenAI Codex OAuth.
+- Git.
+- [GitHub CLI](https://cli.github.com/) authenticated with `gh auth login`.
+- tmux for the reference session backend.
+
+The first session checks the remaining toolchain and asks before installing supported missing tools.
+No-mistakes is not required unless an explicit no-mistakes project or task exists.
+
+## Authenticate Claude and Pi
+
+Authenticate Claude Code using its normal native login flow, then confirm the CLI opens successfully:
 
 ```sh
 claude
 ```
 
-**Grok**
+Install Pi if needed:
 
 ```sh
-grok --trust
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 ```
 
-**Pi**
+Open Pi, run `/login`, and select **ChatGPT Plus/Pro (Codex)**.
+Pi stores and refreshes that OAuth credential in its own user configuration outside this repository.
+Firstmate Duo never copies or writes it.
+
+Confirm that Pi can see the subscription model catalog:
 
 ```sh
-pi
+pi --list-models openai-codex
 ```
 
-For Grok, `--trust` is needed once per clone so project hooks and the turn-end guard load; `/hooks-trust` inside Grok works too.
-For Pi, approve the project trust prompt once per clone on first launch so both tracked `.pi/extensions/*.ts` files auto-load.
+At least one `openai-codex/...` model must be listed before routing a GPT worker.
 
-### Talk to it
+## Install and configure
 
 ```sh
-> ahoy! look at my github project xyz, then fix the flaky login test and add dark mode
-
-# firstmate checks its toolchain (asking your consent before installing anything),
-# clones the project under projects/, and spawns two crewmates in the active backend
-# fm-fix-login-k3 and fm-dark-mode-p7.
-# Minutes later:
-
-  PR ready for review, captain: https://github.com/you/xyz/pull/42
-  (fix flaky login test - risk: low - CI green)
-
-> alright merge it
+gh auth login
+git clone https://github.com/jacksonlohxt/firstmate-duo.git
+cd firstmate-duo
+bin/fm-duo-setup.sh
+bin/fm-duo-setup.sh --check
 ```
 
-### More backends
+The setup command is safe and idempotent.
+It writes only these documented gitignored local configuration files:
 
-Setup guides for tmux (the default) and every other supported backend (herdr, zellij, Orca, cmux) are linked in [Documentation](#documentation) below.
+- `config/duo-profile`
+- `config/crew-harness`
+- `config/secondmate-harness`
+- `config/crew-dispatch.json`
 
-## How It Works
+It never writes credentials, `data/`, `state/`, project clones, captain preferences, or operational history.
+Matching files remain byte-identical on repeated runs.
+A divergent existing file is reported and never overwritten.
+The public source defaults are under [`docs/examples/`](docs/examples/).
 
-```
-            you (the captain)
-                  │  chat: requests, decisions, "merge it"
-                  ▼
- ┌─────────────────────────────────────┐
- │ firstmate            (this repo)    │
- │ reads projects/ + firstmate routes  │
- │ writes guarded backlog/briefs/state │
- └──┬──────────────┬───────────────┬───┘
-    │ backend sends / status files │
-    ▼              ▼               ▼
- ┌────────┐   ┌────────┐      ┌────────┐
- │fm-task1│   │fm-task2│  ... │fm-taskN│   tmux windows, herdr/zellij tabs, cmux workspaces, or Orca terminals
- │crewmate│   │crewmate│      │crewmate│   one autonomous agent each
- └───┬────┘   └───┬────┘      └───┬────┘
-     ▼            ▼               ▼
-  treehouse worktree, Orca worktree, or isolated secondmate home
-     │
-     ├─ ship: project mode ► PR/local merge ► teardown
-     │
-     └─ scout: report at data/<id>/report.md ► decision inventory ► relay findings ► teardown
+The installed defaults select native Claude Sonnet at high effort for the persistent second mate.
+Worker profiles use native Claude for Claude models and Pi with `openai-codex/gpt-5.4` for GPT work, with optional quota-balanced selection for broad tasks.
+
+## First launch
+
+Launch the primary from the repository root with native Claude Code:
+
+```sh
+claude
 ```
 
-You chat with the first mate.
-It routes each request to a crewmate in its own session endpoint and git worktree, supervises the fleet with a zero-token event-driven watcher, and brings you finished PRs, approved local merges, or investigation reports.
-Optional secondmates extend this to persistent second mates, dispatch profiles let you steer which harness handles which task, and an opt-in X mode lets the same fleet answer public mentions.
-`codex-app` is not a runtime backend yet; [docs/codex-app-backend.md](docs/codex-app-backend.md) owns the Codex App boundary.
+Approve the repository's tracked Claude hooks if Claude asks.
+The session-start hook tells the primary to run the one startup command before doing fleet work.
+The primary checks tools and GitHub authentication, asks before any supported installation, and then waits for your request.
 
-Full architecture - the supervision engine, worktree isolation, secondmates, dispatch profiles, project modes, optional X mode, fleet sync, and self-update - is in [docs/architecture.md](docs/architecture.md).
+A useful first request is:
 
-## Built-in skills
+```text
+Set up a persistent second mate for my remote-backed projects, then add <repository URL> and fix <specific issue>.
+```
 
-Firstmate ships these user-invocable built-in skills.
-Claude and grok use the slash form shown here; codex uses the same names with `$`, such as `$afk`.
+The primary proposes any outward-facing or destructive choice before acting.
+Once the scope exists, later matching requests route through that second mate automatically.
 
-| Skill              | What it does                                                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/afk`             | Enter away-mode supervision: the sub-supervisor self-handles routine notifications in bash, escalates captain-relevant events and bounded declared-external-wait rechecks as batched digests, and actively alerts if delivery gets stuck while you step away |
-| `/bearings`        | Generate a standalone current-status report from bounded local fleet and registered-secondmate state, with live PR enrichment only when requested, written to a dated file in `data/` and surfaced concisely in chat; read-mostly, mutates no task state |
-| `/updatefirstmate` | Self-update the running firstmate and its secondmates to the latest from origin with fast-forward-only pulls, then re-read instructions and nudge secondmates |
-| `/stow`            | Sweep the session for uncaptured durable knowledge, route each finding to its disk home per AGENTS.md, file undone next steps to the backlog, and report what is now safe to reset |
+## Routing behavior
 
-Agent-only reference skills live under `.agents/skills/` and are loaded by firstmate at the trigger points named in [`AGENTS.md`](AGENTS.md).
+Normal remote-backed work preserves all three responsibility layers.
+The primary does not skip directly to a worker when a fitting second-mate scope exists.
+If no scope fits, it asks to create one instead of silently flattening the chain.
+Local-only work and an explicit captain redirect may remain in the primary home.
 
-### Two-tier skill layout
+The tracked dispatch profile is natural-language policy, not a keyword router.
+The active Firstmate chooses the best matching rule with judgment and passes a concrete harness, model, and effort to the worker launch.
+The `config/duo-profile=v1` marker makes the launcher reject unsupported provider-to-tool pairings in both the primary and inherited second-mate home.
 
-Firstmate's skills live in two separate places with different audiences:
+Generated worker instructions also defend the identity boundary.
+A worker inside this repository treats `AGENTS.md` as repository guidance, not as permission to become a primary Firstmate, and primary startup refuses to run in a delegated worker process.
 
-- `.agents/skills/` - agent-loaded skills (this section's table, plus firstmate's agent-only reference skills). Every one of these assumes a live firstmate home and is meaningless, or actively misleading, installed anywhere else, so each carries `metadata.internal: true` in its frontmatter. That flag hides them from installer discovery (tools like the [skills.sh](https://skills.sh) `npx skills add` installer) without affecting how firstmate itself loads them - frontmatter metadata is inert to the agent's own skill loader.
-- `skills/` - public, installer-facing skills meant to be installed standalone into any project, independent of firstmate.
-  Each one is a self-contained skill with no dependency on firstmate's paths, tools, or vocabulary.
-  Today that is `skills/stow`, a generic session-knowledge-sweep skill that routes findings by explicit instruction first, then existing local conventions, then a private `.stow-notes.md` fallback in the current directory, and closes with a resume pointer for the next session.
-  It intentionally shares no code with the firstmate-internal `.agents/skills/stow` it is named after, so the two can evolve independently.
+## Direct PR flow
 
-## Documentation
+Direct PR is the default for unannotated projects and tasks.
+The standard flow is:
 
-- [docs/architecture.md](docs/architecture.md) - how the crew, supervision, worktrees, secondmates, and project modes work.
-- [docs/configuration.md](docs/configuration.md) - environment variables, `FM_HOME`, runtime backend selection, optional X mode, the files you set, and harness support.
-- [docs/wedge-alarm.md](docs/wedge-alarm.md) - configure the active alert for an away-mode escalation delivery that gets stuck.
-- [docs/tmux-backend.md](docs/tmux-backend.md) - setup guide for the tmux reference backend: prerequisites, attaching, and watching crew windows.
-- [docs/herdr-backend.md](docs/herdr-backend.md) - setup guide for the experimental herdr backend, plus its verification notes and known gaps.
-- [docs/zellij-backend.md](docs/zellij-backend.md) - setup guide for the experimental zellij backend, plus its verification notes and known gaps.
-- [docs/orca-backend.md](docs/orca-backend.md) - setup guide for the experimental Orca backend, plus its lifecycle notes and known gaps.
-- [docs/cmux-backend.md](docs/cmux-backend.md) - setup guide for the experimental cmux backend, plus its verification notes and known gaps.
-- [docs/codex-app-backend.md](docs/codex-app-backend.md) - Codex App backend boundary, evidence, and rollout contract.
-- [docs/gitlab-merge-watch.md](docs/gitlab-merge-watch.md) - how the merge watch follows a GitLab merge request on any instance, and the evidence behind it.
-- [docs/turnend-guard.md](docs/turnend-guard.md) - the primary session's structural "no turn ends blind" backstop: verified per-harness hook mechanisms, scoping, loop safety, and fail-open tradeoffs.
-- [docs/supervision-protocols/](docs/supervision-protocols/) - rendered primary-harness watcher protocols for Claude, Codex, OpenCode, Pi, Grok, and unknown harness fallback.
-- [docs/scripts.md](docs/scripts.md) - the `bin/` toolbelt reference.
-- [`AGENTS.md`](AGENTS.md) - the distro's always-loaded operating contract and routing index for conditional procedures.
-- [CONTRIBUTING.md](CONTRIBUTING.md) - how to contribute, including the dev/test commands.
+1. The second mate creates task instructions and launches one isolated worker.
+2. The worker implements the task and runs relevant project test, lint, and build commands.
+3. The worker pushes only its feature branch and opens a PR with `gh-axi`.
+4. The primary reports the full PR URL and outcome to the captain.
+5. The captain explicitly approves that specific PR before Firstmate can merge it.
+
+A red PR is never merged.
+The optional `+yolo` posture does not remove Firstmate Duo's explicit captain approval requirement for PR merges.
+
+## Optional no-mistakes
+
+No-mistakes remains available as an explicit opt-in for a project or one task.
+Mark a project `[no-mistakes]` in the local project registry or scaffold a task with `bin/fm-brief.sh ... --mode no-mistakes`.
+Only then does bootstrap require a compatible no-mistakes installation and the worker follow that pipeline.
+Direct-PR work never invokes no-mistakes automatically.
+
+## Architecture and configuration
+
+The complete operating contract is [`AGENTS.md`](AGENTS.md).
+Human-facing references are:
+
+- [`docs/architecture.md`](docs/architecture.md) for the responsibility chain, task lifecycle, supervision, and delivery modes.
+- [`docs/configuration.md`](docs/configuration.md) for operational homes, dispatch profiles, provider mapping, and local files.
+- [`docs/duo-live-proof.md`](docs/duo-live-proof.md) for the bounded live three-layer verification record.
+- [`docs/tmux-backend.md`](docs/tmux-backend.md) for the reference visible session backend.
+- [`docs/herdr-backend.md`](docs/herdr-backend.md), [`docs/zellij-backend.md`](docs/zellij-backend.md), [`docs/orca-backend.md`](docs/orca-backend.md), and [`docs/cmux-backend.md`](docs/cmux-backend.md) for experimental backends retained from upstream.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) for repository checks and contribution workflow.
+
+## Synchronizing upstream
+
+The distribution starts from the upstream `kunchenguid/firstmate` history and keeps the Duo patch intentionally focused.
+Maintainers should add a read-only upstream remote and synchronize through a review branch:
+
+```sh
+git remote add upstream https://github.com/kunchenguid/firstmate.git
+git fetch upstream
+git checkout -b sync/upstream-YYYY-MM-DD
+git merge --no-ff upstream/main
+bin/fm-lint.sh
+bin/fm-test-run.sh --all
+```
+
+Resolve conflicts by preserving upstream safety fixes and reapplying only the narrow Duo product contract.
+Push the synchronization branch to the Duo fork and review it through a PR.
+Never push to the upstream remote.
+
+## Troubleshooting
+
+### Pi shows no OpenAI Codex models
+
+Run Pi interactively, use `/login`, and select **ChatGPT Plus/Pro (Codex)**.
+Then run `pi update --models` and retry `pi --list-models openai-codex`.
+A ChatGPT Plus or Pro subscription is required.
+
+### A worker launch reports an unsupported Duo pairing
+
+Run `bin/fm-duo-setup.sh --check`.
+Claude profiles must use the `claude` harness.
+Pi profiles must name an explicit `openai-codex/...` model.
+Do not substitute the native Codex CLI.
+
+### Setup refuses an existing config file
+
+The refusal protects local choices.
+Compare the file with its counterpart in `docs/examples/`, decide which values you want, and edit it deliberately.
+The setup command never overwrites divergent local configuration.
+
+### No second mate matches a project
+
+Ask the primary to create a persistent second mate with a natural-language scope covering that project or domain.
+Normal remote-backed work intentionally does not bypass this layer.
+
+### Claude or GitHub authentication fails
+
+Complete the native Claude login or `gh auth login` in your own terminal, then restart the primary session.
+Firstmate Duo never writes credentials for you.
+
+## Limitations
+
+- Firstmate Duo assumes access to both native Claude Code and Pi's OpenAI Codex subscription provider.
+- tmux is the reference backend; other retained upstream backends are experimental.
+- Pi model catalogs evolve, so operators may update the public `openai-codex/...` model choice when a configured model is retired.
+- The native Codex CLI, Grok, OpenCode, and other retained upstream adapters are outside the supported Duo setup.
+- The distribution does not create GitHub releases or publish packages as part of normal development delivery.
 
 ## Contributing
 
-Contributions are welcome - see [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, repo conventions, and how to run the tests.
+Contributions are welcome through feature-branch PRs.
+Direct PR is the standard repository contribution path, and every merge requires explicit approval of that PR.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## License
+## License and attribution
 
-MIT - see [LICENSE](LICENSE).
+Firstmate Duo is distributed under the MIT License in [`LICENSE`](LICENSE).
+The original upstream copyright and license notice are preserved.
+Upstream Firstmate is maintained at [kunchenguid/firstmate](https://github.com/kunchenguid/firstmate).

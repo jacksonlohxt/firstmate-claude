@@ -88,6 +88,11 @@
 #   an agent skip the rest of the digest.
 set -u
 
+if [ "${FM_DELEGATED_WORKER:-0}" = 1 ]; then
+  echo "error: delegated workers must not run primary Firstmate session startup" >&2
+  exit 3
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FM_ROOT="${FM_ROOT_OVERRIDE:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 FM_HOME="${FM_HOME:-${FM_ROOT_OVERRIDE:-$FM_ROOT}}"

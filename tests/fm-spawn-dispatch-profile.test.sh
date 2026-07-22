@@ -116,11 +116,30 @@ test_no_profile_keeps_claude_launch_unchanged() {
   expect_code 0 "$status" "claude spawn without profile flags should succeed"
   assert_contains "$out" "spawned $id harness=claude" "spawn did not report claude"
   assert_meta_profile "$HOME_DIR/state/$id.meta" claude default default
+  assert_grep "mode=direct-PR" "$HOME_DIR/state/$id.meta" \
+    "unregistered project spawn did not record the direct-PR default"
 
   launch=$(cat "$LAUNCH_LOG")
-  expected="CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false claude --dangerously-skip-permissions \"\$(cat '$HOME_DIR/data/$id/brief.md')\""
+  expected="FM_DELEGATED_WORKER=1 CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false claude --dangerously-skip-permissions \"\$(cat '$HOME_DIR/data/$id/brief.md')\""
   [ "$launch" = "$expected" ] || fail "no-profile claude launch changed"$'\n'"expected: $expected"$'\n'"actual:   $launch"
   pass "no --model/--effort records defaults and keeps the claude launch byte-identical"
+}
+
+test_explicit_task_mode_reaches_spawn_metadata() {
+  local rec id out status
+  id=profile-task-mode-z17
+  rec=$(make_spawn_case profile-task-mode claude "$id")
+  read_case_record "$rec"
+  printf '%s\n' no-mistakes > "$HOME_DIR/data/$id/delivery-mode"
+
+  out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR")
+  status=$?
+  expect_code 0 "$status" "spawn with an explicit task mode should succeed"
+  assert_contains "$out" "kind=ship mode=no-mistakes yolo=off" \
+    "spawn output did not report the explicit task mode"
+  assert_grep "mode=no-mistakes" "$HOME_DIR/state/$id.meta" \
+    "spawn metadata did not preserve the task mode used by the brief"
+  pass "fm-spawn.sh: explicit task delivery mode reaches durable metadata"
 }
 
 test_active_dispatch_profile_requires_explicit_harness_for_ship() {
@@ -204,7 +223,7 @@ test_active_dispatch_profile_allows_raw_launch_command() {
   assert_contains "$out" "spawned $id harness=custom-agent" "spawn did not report raw command harness"
   assert_meta_profile "$HOME_DIR/state/$id.meta" custom-agent default default
   launch=$(cat "$LAUNCH_LOG")
-  [ "$launch" = "custom-agent --flag" ] || fail "raw launch command changed"$'\n'"actual: $launch"
+  [ "$launch" = "FM_DELEGATED_WORKER=1 custom-agent --flag" ] || fail "raw launch command changed"$'\n'"actual: $launch"
   pass "active crew-dispatch profile allows the raw launch-command escape hatch"
 }
 
@@ -347,6 +366,46 @@ test_pi_threads_model_and_max_effort() {
   pass "pi receives --model and --thinking max profile flags"
 }
 
+test_duo_profile_enforces_provider_mapping() {
+  local rec id out status launch
+  id=profile-duo-pi-z18
+  rec=$(make_spawn_case profile-duo-pi claude "$id")
+  read_case_record "$rec"
+  printf '%s\n' v1 > "$HOME_DIR/config/duo-profile"
+
+  out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
+    "$id" "$PROJ_DIR" --harness pi --model openai-codex/gpt-5.4 --effort high)
+  status=$?
+  expect_code 0 "$status" "Duo Pi/OpenAI-Codex profile should succeed"
+  launch=$(cat "$LAUNCH_LOG")
+  assert_contains "$launch" "FM_DELEGATED_WORKER=1 pi --model 'openai-codex/gpt-5.4' --thinking 'high'" \
+    "Duo Pi launch lost its provider path or delegated-worker identity"
+
+  for bad in codex-native pi-unqualified claude-openai; do
+    id="profile-duo-bad-$bad-z19"
+    mkdir -p "$HOME_DIR/data/$id"
+    printf 'brief\n' > "$HOME_DIR/data/$id/brief.md"
+    case "$bad" in
+      codex-native)
+        out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
+          "$id" "$PROJ_DIR" --harness codex --model gpt-5.4 --effort high)
+        ;;
+      pi-unqualified)
+        out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
+          "$id" "$PROJ_DIR" --harness pi --model gpt-5.4 --effort high)
+        ;;
+      claude-openai)
+        out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
+          "$id" "$PROJ_DIR" --harness claude --model openai-codex/gpt-5.4 --effort high)
+        ;;
+    esac
+    status=$?
+    expect_code 1 "$status" "Duo should reject $bad provider mapping"
+    assert_absent "$HOME_DIR/state/$id.meta" "Duo $bad refusal should happen before metadata"
+  done
+  pass "Duo profile permits native Claude and Pi/OpenAI-Codex while rejecting other pairings"
+}
+
 test_batch_forwards_shared_profile_flags() {
   local rec id1 id2 out status
   id1=profile-batch-a-z9
@@ -385,6 +444,7 @@ test_active_dispatch_profile_does_not_block_secondmate_launch() {
 }
 
 test_no_profile_keeps_claude_launch_unchanged
+test_explicit_task_mode_reaches_spawn_metadata
 test_active_dispatch_profile_requires_explicit_harness_for_ship
 test_active_dispatch_profile_requires_explicit_harness_for_scout
 test_active_dispatch_profile_allows_explicit_harness
@@ -398,6 +458,7 @@ test_grok_omits_invalid_max_reasoning_effort
 test_grok_omits_invalid_xhigh_reasoning_effort
 test_opencode_threads_model_and_ignores_effort_axis
 test_pi_threads_model_and_max_effort
+test_duo_profile_enforces_provider_mapping
 test_batch_forwards_shared_profile_flags
 test_active_dispatch_profile_does_not_block_secondmate_launch
 

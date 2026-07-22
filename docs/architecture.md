@@ -116,6 +116,7 @@ Only a named non-default branch checked out in `FM_ROOT` is a worktree tangle.
 `fm-guard.sh` prints the repair command on the next mutable fleet action, while `bin/fm-session-start.sh` reports the same condition through bootstrap as a `TANGLE:` line at session start.
 If another live session holds the fleet lock, both surfaces keep the alarm but switch to read-only wording with no repair command.
 Ship briefs also tell the crewmate to verify `pwd -P` and `git rev-parse --show-toplevel` before creating `fm/<id>`, then stop with a blocked status if it landed in the primary checkout.
+They also state that a delegated worker remains a crewmate when the target is the firstmate repo: `AGENTS.md` still supplies repository rules, but its Firstmate session identity and `fm-session-start.sh` procedure do not apply to that worker.
 
 ## No-mistakes gate authority boundary
 
@@ -139,10 +140,16 @@ When the file exists, `fm-spawn.sh` refuses crewmate and scout launches without 
 Secondmate launches are exempt because they resolve the secondmate harness and any optional secondmate model or effort tokens instead.
 Unsupported effort values are still recorded in task meta when passed to `fm-spawn.sh`, but the launch template omits any effort flag that the selected harness does not accept.
 That keeps spawn launch compatible across claude, codex, grok, pi, and opencode while preserving the requested profile for later audit.
+On 2026-07-21, the direct-PR default audit verified that `fm-spawn.sh` resolves and records delivery mode before its backend and harness launch branches, so claude, codex, opencode, pi, and grok receive the same generated brief and mode metadata on tmux, herdr, zellij, cmux, and Orca.
+`fm-crew-state.sh` also consults no-mistakes run state only for an explicit `mode=no-mistakes`; direct-PR and local-only status reconciliation never invokes the optional pipeline CLI.
+The evidence is the common-path assertions in `tests/fm-spawn-dispatch-profile.test.sh`, the mode-specific CLI-call assertion in `tests/fm-crew-state.test.sh`, the backend launch suites, and the full `tests/*.test.sh` run; no adapter-specific skill invocation or status-return branch assumes no-mistakes is selected.
 
-## Optional secondmates
+## Persistent secondmate layer
 
 `data/secondmates.md` records persistent secondmates with natural-language scopes, project clone lists, and home paths.
+Normal remote-backed project work routes primary firstmate -> fitting persistent secondmate -> isolated task worker, then returns worker evidence through the secondmate to the primary.
+The primary owns intake, routing, supervision, decisions, and captain-facing reporting; the secondmate owns domain coordination but delegates every implementation, investigation, plan, reproduction, and audit instead of performing it in its own session.
+One worker is the normal task crew, and additional workers are justified only by genuinely independent subtasks rather than model-family duplication.
 `fm-home-seed.sh` provisions the isolated home, clones the listed PR-based projects into it, initializes newly cloned `no-mistakes` projects, copies the charter to `data/charter.md`, and `fm-spawn.sh --secondmate` launches it through the same session-provider and status-file path as any direct report.
 For a domain whose subject is the firstmate repo itself, a deliberate `--no-projects` seed creates a project-less home whose crews take pooled worktrees of that repo instead of separate clones.
 The signal cannot be mixed with project names or omitted accidentally, and a populated home cannot be converted in place; the full seed contract is in [configuration.md](configuration.md#secondmate-routes-datasecondmatesmd).
@@ -163,6 +170,10 @@ Idle secondmate panes are healthy; teardown is explicit and refuses while the se
 Secondmate homes converge conservatively to the primary's version and declared inherited local material at launch and during locked session start.
 The [`secondmate-provisioning` skill](../.agents/skills/secondmate-provisioning/SKILL.md) owns the full guarded sync, propagation, nudge, and mid-session local-material push contract.
 
+### Live three-layer routing verification
+
+The release-bounded native-Claude second-mate to Pi/OpenAI-Codex worker proof is recorded in [`duo-live-proof.md`](duo-live-proof.md).
+
 Secondmate agents can run on a different verified harness than crewmates.
 `config/secondmate-harness` controls the primary's secondmate launch harness and may also carry optional model and effort tokens as `<harness> [<model>] [<effort>]` on the first non-empty, non-comment line.
 A bare harness line remains harness-only, so existing `config/secondmate-harness` files keep their previous behavior.
@@ -178,6 +189,7 @@ The `data/secondmates.md` line contract is owned by the [`secondmate-provisionin
 ## Project modes are explicit
 
 `data/projects.md` records each project's delivery mode and optional `+yolo` autonomy flag.
+`direct-PR` is the standard for missing, unregistered, and unannotated project modes; `no-mistakes` is an explicit project or task opt-in, and malformed explicit modes fail closed.
 `no-mistakes` projects run the full validation pipeline, `direct-PR` projects open PRs without that pipeline, and `local-only` projects stay local until firstmate performs an approved fast-forward merge.
 When a selected delivery path calls for a diff, `bin/fm-review-diff.sh` refreshes the authoritative base and, when task meta records `pr=`, always fetches and compares against `refs/pull/<n>/head` by default (recorded `pr_head=` is only an offline fallback) before falling back to the local branch with a warning.
 For target project repos shipped through their own no-mistakes pipeline, commits under `.no-mistakes/evidence/` are the pipeline's PR-viewable validation evidence and are expected to stay in the crew branch until the evidence-hosting design changes.
