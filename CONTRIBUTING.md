@@ -7,7 +7,7 @@ Direct PR is the standard path: run the repository checks, push the feature bran
 
 ## Workflow
 
-1. Fork `jacksonlohxt/firstmate-duo`, clone your fork, and keep the distribution repository as the PR target.
+1. Fork `jacksonlohxt/firstmate-claude`, clone your fork, and keep the distribution repository as the PR target.
 2. Create a feature branch and make your changes.
 3. Run the syntax, lint, test, and symlink checks in the Development section below.
 4. Push only the feature branch to your fork or approved push target.
@@ -16,7 +16,7 @@ Direct PR is the standard path: run the repository checks, push the feature bran
 
 ### Optional no-mistakes path
 
-Initialize the gate with your fork as the push target when you deliberately select no-mistakes: `no-mistakes init --fork-url git@github.com:<you>/firstmate-duo.git`.
+Initialize the gate with your fork as the push target when you deliberately select no-mistakes: `no-mistakes init --fork-url git@github.com:<you>/firstmate-claude.git`.
 Firstmate expects no-mistakes v1.31.2 or newer; without a fork, plain `no-mistakes init` still works for maintainers with push access.
 Commit the changes, then push through the gate instead of pushing to `origin`:
 
@@ -32,7 +32,7 @@ See the [no-mistakes quick start](https://kunchenguid.github.io/no-mistakes/star
 
 ## Repo conventions
 
-- This repo is the independent Firstmate Duo community distribution and remains an upstream-compatible template for running a firstmate orchestrator agent.
+- This repo is the independent Firstmate Claude community distribution and remains an upstream-compatible template for running a firstmate orchestrator agent.
   `AGENTS.md` is the agent's main job description and names when to load bundled firstmate skills; `CLAUDE.md` is a symlink to it, and `.claude/skills` is a symlink to `.agents/skills`.
 - Only shared material is tracked: `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `.tasks.toml`, `.github/workflows/`, `bin/`, `.agents/skills/`, and `skills/`.
   `.agents/skills/` holds agent-loaded skills that assume a live firstmate home and carry `metadata.internal: true` so installers such as [skills.sh](https://skills.sh) hide them from discovery; `skills/` holds standalone, installer-facing public skills with no firstmate dependency (see the README's "Two-tier skill layout").
@@ -101,5 +101,5 @@ The [Herdr backend guide](docs/herdr-backend.md) owns the lane's safety and isol
 
 ## Questions
 
-Open an issue in `jacksonlohxt/firstmate-duo` for distribution-specific questions.
-Do not send Firstmate Duo support requests to the upstream Firstmate maintainers.
+Open an issue in `jacksonlohxt/firstmate-claude` for distribution-specific questions.
+Do not send Firstmate Claude support requests to the upstream Firstmate maintainers.

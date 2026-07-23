@@ -8,7 +8,7 @@ data/
 __pycache__/
 *.pyc
 .env
-config/duo-profile
+config/claude-profile
 config/crew-harness
 config/crew-dispatch.json
 config/secondmate-harness

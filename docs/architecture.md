@@ -172,7 +172,7 @@ The [`secondmate-provisioning` skill](../.agents/skills/secondmate-provisioning/
 
 ### Live three-layer routing verification
 
-The release-bounded native-Claude second-mate to Pi/OpenAI-Codex worker proof is recorded in [`duo-live-proof.md`](duo-live-proof.md).
+The release-bounded native-Claude three-layer proof (primary to second mate to isolated native-Claude worker) is recorded in [`claude-live-proof.md`](claude-live-proof.md).
 
 Secondmate agents can run on a different verified harness than crewmates.
 `config/secondmate-harness` controls the primary's secondmate launch harness and may also carry optional model and effort tokens as `<harness> [<model>] [<effort>]` on the first non-empty, non-comment line.

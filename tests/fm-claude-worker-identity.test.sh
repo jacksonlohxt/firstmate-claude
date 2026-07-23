@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for Duo's delegated-worker identity and captain merge boundary.
+# Regression tests for the delegated-worker identity and captain merge boundary.
 set -eu
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
@@ -24,8 +24,8 @@ case "$out" in *"delegated workers must not run primary Firstmate session startu
 pass "delegated workers cannot run primary startup or create operational state"
 
 mkdir -p "$TMP/brief-home/data"
-FM_HOME="$TMP/brief-home" "$ROOT/bin/fm-brief.sh" duo-worker firstmate --scout >/dev/null
-brief=$TMP/brief-home/data/duo-worker/brief.md
+FM_HOME="$TMP/brief-home" "$ROOT/bin/fm-brief.sh" claude-worker firstmate --scout >/dev/null
+brief=$TMP/brief-home/data/claude-worker/brief.md
 grep -Fq 'Your delegated crewmate role comes from this brief' "$brief" \
   || fail "worker brief does not override Firstmate repository identity"
 grep -Fq "do not run \`bin/fm-session-start.sh\`" "$brief" \
@@ -46,4 +46,4 @@ grep -Fq 'yolo (orthogonal) = when on, firstmate may decide routine ask-user fin
   || fail "project-mode owner does not constrain yolo"
 pass "every PR merge remains captain-approved even when yolo is on"
 
-echo "All $PASS Duo worker identity tests passed."
+echo "All $PASS delegated-worker identity tests passed."

@@ -505,40 +505,36 @@ if [ "$KIND" = secondmate ] && [ -z "$ARG3" ]; then
   fi
 fi
 
-validate_duo_profile() {
-  local marker=$CONFIG/duo-profile profile
+# Firstmate Claude native-Claude-only enforcement. When config/claude-profile=v1
+# is present, every worker and secondmate launch must run on the native claude
+# harness with a native Claude model; any other harness or a non-Claude provider
+# model path is refused before metadata is written. The retained upstream codex,
+# opencode, pi, and grok adapters stay in this script for upstream-sync parity but
+# are outside the supported Firstmate Claude surface, so the marker rejects them.
+validate_claude_profile() {
+  local marker=$CONFIG/claude-profile profile
   [ -e "$marker" ] || [ -L "$marker" ] || return 0
   [ -f "$marker" ] && [ ! -L "$marker" ] \
-    || { echo "error: unsafe Firstmate Duo profile marker at $marker" >&2; return 1; }
+    || { echo "error: unsafe Firstmate Claude profile marker at $marker" >&2; return 1; }
   profile=$(sed -n '1p' "$marker")
   [ "$profile" = v1 ] \
-    || { echo "error: unsupported Firstmate Duo profile '$profile' at $marker" >&2; return 1; }
+    || { echo "error: unsupported Firstmate Claude profile '$profile' at $marker" >&2; return 1; }
   case "$HARNESS" in
-    claude)
-      case "$MODEL" in
-        openai-codex/*|gpt-*)
-          echo "error: Firstmate Duo routes OpenAI models through Pi, never native Claude" >&2
-          return 1
-          ;;
-      esac
-      ;;
-    pi)
-      case "$MODEL" in
-        openai-codex/*) ;;
-        *)
-          echo "error: Firstmate Duo Pi workers require an explicit openai-codex/... model" >&2
-          return 1
-          ;;
-      esac
-      ;;
+    claude) ;;
     *)
-      echo "error: Firstmate Duo supports native Claude or Pi with openai-codex/...; harness '$HARNESS' is outside the Duo profile" >&2
+      echo "error: Firstmate Claude supports only the native claude harness; harness '$HARNESS' is outside the Claude profile" >&2
+      return 1
+      ;;
+  esac
+  case "$MODEL" in
+    openai-codex/*|gpt-*|grok-*|anthropic/*)
+      echo "error: Firstmate Claude uses native Claude models (e.g. opus, sonnet, haiku), not provider-qualified model '$MODEL'" >&2
       return 1
       ;;
   esac
 }
 
-validate_duo_profile
+validate_claude_profile
 
 secondmate_registry_value() {
   local id=$1 key=$2 reg line value
