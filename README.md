@@ -1,19 +1,19 @@
-<h1 align="center">Firstmate Duo</h1>
+<h1 align="center">Firstmate Claude</h1>
 
-<h3 align="center">One captain, one primary Firstmate, one persistent Claude second mate, and the smallest effective isolated worker crew.</h3>
+<h3 align="center">One captain, one primary Firstmate, one persistent Claude second mate, and the smallest effective isolated Claude worker crew.</h3>
 
 > [!IMPORTANT]
-> Firstmate Duo is an independent MIT-licensed community distribution of [kunchenguid/firstmate](https://github.com/kunchenguid/firstmate).
+> Firstmate Claude is an independent MIT-licensed community distribution of [kunchenguid/firstmate](https://github.com/kunchenguid/firstmate).
 > It is not an official upstream Firstmate release and is not endorsed or supported by the upstream maintainers.
 
 ## What it is
 
-Firstmate Duo is an agent distribution for developers who have native Claude Code access and OpenAI Codex subscription access through Pi.
+Firstmate Claude is an agent distribution for developers who have native Claude Code access and nothing else.
 You talk only to the primary Firstmate.
 Normal remote-backed work follows one responsibility chain:
 
 ```text
-captain -> native-Claude primary Firstmate -> persistent native-Claude second mate -> one isolated Claude or Pi/OpenAI-Codex worker
+captain -> native-Claude primary Firstmate -> persistent native-Claude second mate -> one isolated native-Claude worker
 ```
 
 The primary owns intake, routing, captain decisions, and final reporting.
@@ -21,32 +21,35 @@ The second mate owns one durable project or domain scope and supervises the work
 An isolated worker performs each implementation, investigation, plan, reproduction, or audit.
 One worker is the normal crew size, with additional workers used only for genuinely independent subtasks.
 
+Every layer runs on native Claude Code.
+Workers use Opus, Sonnet, or Haiku according to task complexity while keeping the smallest effective crew.
+
 Direct PR is the standard delivery path.
 The worker runs the project's relevant checks, pushes its feature branch, and opens a PR.
 Every PR merge still requires the captain's explicit approval.
 The no-mistakes pipeline remains available only when a project or task explicitly opts in.
 
-Firstmate Duo keeps unrelated upstream adapters where doing so lowers synchronization risk, but its supported product surface is deliberately narrower:
+Firstmate Claude keeps unrelated upstream adapters (`codex`, `opencode`, `pi`, `grok`) in the code where doing so lowers synchronization risk, but they sit outside the supported product surface:
 
-- Claude models run only through native Claude Code.
-- OpenAI GPT and Codex models run only through Pi with an explicit `openai-codex/...` model path.
-- The standard setup does not require Grok, a Grok account, or the native Codex CLI.
+- Every supported worker, second mate, and primary runs on native Claude Code.
+- The `config/claude-profile=v1` marker makes the launcher refuse any non-Claude harness or provider-qualified model.
+- The standard setup does not require Pi, an OpenAI/Codex subscription, the native Codex CLI, Grok, or quota balancing.
 
 ## Prerequisites
 
-Firstmate Duo currently targets macOS and Linux.
+Firstmate Claude currently targets macOS and Linux.
 Before setup, install and authenticate:
 
-- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) with native Claude access.
-- [Pi](https://pi.dev) with a ChatGPT Plus or Pro subscription available for OpenAI Codex OAuth.
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) with native Claude access to Opus, Sonnet, and Haiku.
 - Git.
 - [GitHub CLI](https://cli.github.com/) authenticated with `gh auth login`.
 - tmux for the reference session backend.
 
 The first session checks the remaining toolchain and asks before installing supported missing tools.
 No-mistakes is not required unless an explicit no-mistakes project or task exists.
+`quota-axi` is not required unless you deliberately configure a `quota-balanced` dispatch selector.
 
-## Authenticate Claude and Pi
+## Authenticate Claude
 
 Authenticate Claude Code using its normal native login flow, then confirm the CLI opens successfully:
 
@@ -54,38 +57,23 @@ Authenticate Claude Code using its normal native login flow, then confirm the CL
 claude
 ```
 
-Install Pi if needed:
-
-```sh
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-```
-
-Open Pi, run `/login`, and select **ChatGPT Plus/Pro (Codex)**.
-Pi stores and refreshes that OAuth credential in its own user configuration outside this repository.
-Firstmate Duo never copies or writes it.
-
-Confirm that Pi can see the subscription model catalog:
-
-```sh
-pi --list-models openai-codex
-```
-
-At least one `openai-codex/...` model must be listed before routing a GPT worker.
+Claude Code stores and refreshes its own credential outside this repository.
+Firstmate Claude never copies or writes it.
 
 ## Install and configure
 
 ```sh
 gh auth login
-git clone https://github.com/jacksonlohxt/firstmate-duo.git
-cd firstmate-duo
-bin/fm-duo-setup.sh
-bin/fm-duo-setup.sh --check
+git clone https://github.com/jacksonlohxt/firstmate-claude.git
+cd firstmate-claude
+bin/fm-claude-setup.sh
+bin/fm-claude-setup.sh --check
 ```
 
 The setup command is safe and idempotent.
 It writes only these documented gitignored local configuration files:
 
-- `config/duo-profile`
+- `config/claude-profile`
 - `config/crew-harness`
 - `config/secondmate-harness`
 - `config/crew-dispatch.json`
@@ -95,8 +83,7 @@ Matching files remain byte-identical on repeated runs.
 A divergent existing file is reported and never overwritten.
 The public source defaults are under [`docs/examples/`](docs/examples/).
 
-The installed defaults select native Claude Sonnet at high effort for the persistent second mate.
-Worker profiles use native Claude for Claude models and Pi with `openai-codex/gpt-5.4` for GPT work, with optional quota-balanced selection for broad tasks.
+The installed defaults select native Claude Sonnet at high effort for the persistent second mate and route only native Claude workers across Opus, Sonnet, and Haiku.
 
 ## First launch
 
@@ -119,19 +106,38 @@ Set up a persistent second mate for my remote-backed projects, then add <reposit
 The primary proposes any outward-facing or destructive choice before acting.
 Once the scope exists, later matching requests route through that second mate automatically.
 
-## Routing behavior
+## Model routing
 
-Normal remote-backed work preserves all three responsibility layers.
-The primary does not skip directly to a worker when a fitting second-mate scope exists.
-If no scope fits, it asks to create one instead of silently flattening the chain.
-Local-only work and an explicit captain redirect may remain in the primary home.
+The tracked dispatch profile in [`docs/examples/crew-dispatch.json`](docs/examples/crew-dispatch.json) is natural-language policy, not a keyword router.
+The active Firstmate reads the rules with judgment and passes one concrete native-Claude model and effort to each worker launch.
+The public defaults are:
 
-The tracked dispatch profile is natural-language policy, not a keyword router.
-The active Firstmate chooses the best matching rule with judgment and passes a concrete harness, model, and effort to the worker launch.
-The `config/duo-profile=v1` marker makes the launcher reject unsupported provider-to-tool pairings in both the primary and inherited second-mate home.
+| Work | Model | Effort |
+| ---- | ----- | ------ |
+| Narrow mechanical change (rename, formatting, typo, file gathering) | Haiku | low |
+| Focused, well-scoped bug fix in a known area | Sonnet | high |
+| Substantial feature or multi-file implementation | Opus | high |
+| Deep architecture, security-sensitive, or ambiguous investigation/design | Opus | xhigh |
+| Anything else (default) | Sonnet | medium |
+
+Edit `config/crew-dispatch.json` to change the policy.
+The `config/claude-profile=v1` marker refuses any non-Claude harness or provider-qualified model in both the primary and inherited second-mate home, so the routing stays native-Claude-only.
 
 Generated worker instructions also defend the identity boundary.
 A worker inside this repository treats `AGENTS.md` as repository guidance, not as permission to become a primary Firstmate, and primary startup refuses to run in a delegated worker process.
+
+## Projects and second mates
+
+Normal remote-backed work preserves all three responsibility layers.
+Ask the primary to create a persistent second mate with a natural-language scope, then add projects to it:
+
+```text
+Create a second mate for my backend services, then add https://github.com/me/api and investigate the flaky checkout test.
+```
+
+The primary does not skip directly to a worker when a fitting second-mate scope exists.
+If no scope fits, it asks to create one instead of silently flattening the chain.
+Local-only work and an explicit captain redirect may remain in the primary home.
 
 ## Direct PR flow
 
@@ -145,7 +151,7 @@ The standard flow is:
 5. The captain explicitly approves that specific PR before Firstmate can merge it.
 
 A red PR is never merged.
-The optional `+yolo` posture does not remove Firstmate Duo's explicit captain approval requirement for PR merges.
+The optional `+yolo` posture does not remove Firstmate Claude's explicit captain approval requirement for PR merges.
 
 ## Optional no-mistakes
 
@@ -160,16 +166,16 @@ The complete operating contract is [`AGENTS.md`](AGENTS.md).
 Human-facing references are:
 
 - [`docs/architecture.md`](docs/architecture.md) for the responsibility chain, task lifecycle, supervision, and delivery modes.
-- [`docs/configuration.md`](docs/configuration.md) for operational homes, dispatch profiles, provider mapping, and local files.
-- [`docs/duo-live-proof.md`](docs/duo-live-proof.md) for the bounded live three-layer verification record.
+- [`docs/configuration.md`](docs/configuration.md) for operational homes, dispatch profiles, the native-Claude profile marker, and local files.
+- [`docs/claude-live-proof.md`](docs/claude-live-proof.md) for the bounded live three-layer verification record.
 - [`docs/tmux-backend.md`](docs/tmux-backend.md) for the reference visible session backend.
 - [`docs/herdr-backend.md`](docs/herdr-backend.md), [`docs/zellij-backend.md`](docs/zellij-backend.md), [`docs/orca-backend.md`](docs/orca-backend.md), and [`docs/cmux-backend.md`](docs/cmux-backend.md) for experimental backends retained from upstream.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) for repository checks and contribution workflow.
 
 ## Synchronizing upstream
 
-The distribution starts from the upstream `kunchenguid/firstmate` history and keeps the Duo patch intentionally focused.
-Maintainers should add a read-only upstream remote and synchronize through a review branch:
+Firstmate Claude and [Firstmate Duo](https://github.com/jacksonlohxt/firstmate-duo) are two editions of the same distribution family: both start from the upstream `kunchenguid/firstmate` history and keep a small, well-owned product patch on top of it.
+They are not automatically synchronized with each other or with upstream; a maintainer pulls upstream work into each edition deliberately through a review branch:
 
 ```sh
 git remote add upstream https://github.com/kunchenguid/firstmate.git
@@ -180,24 +186,17 @@ bin/fm-lint.sh
 bin/fm-test-run.sh --all
 ```
 
-Resolve conflicts by preserving upstream safety fixes and reapplying only the narrow Duo product contract.
-Push the synchronization branch to the Duo fork and review it through a PR.
+Resolve conflicts by preserving upstream safety fixes and reapplying only the narrow native-Claude product contract (the `config/claude-profile` marker, the Claude-only dispatch defaults, the setup command, and this distribution's docs).
+Push the synchronization branch to the Firstmate Claude fork and review it through a PR.
 Never push to the upstream remote.
 
 ## Troubleshooting
 
-### Pi shows no OpenAI Codex models
+### A worker launch reports an unsupported pairing
 
-Run Pi interactively, use `/login`, and select **ChatGPT Plus/Pro (Codex)**.
-Then run `pi update --models` and retry `pi --list-models openai-codex`.
-A ChatGPT Plus or Pro subscription is required.
-
-### A worker launch reports an unsupported Duo pairing
-
-Run `bin/fm-duo-setup.sh --check`.
-Claude profiles must use the `claude` harness.
-Pi profiles must name an explicit `openai-codex/...` model.
-Do not substitute the native Codex CLI.
+Run `bin/fm-claude-setup.sh --check`.
+Every worker profile must use the `claude` harness with a native Claude model such as `opus`, `sonnet`, or `haiku`.
+Do not substitute Pi, the native Codex CLI, or Grok.
 
 ### Setup refuses an existing config file
 
@@ -213,14 +212,18 @@ Normal remote-backed work intentionally does not bypass this layer.
 ### Claude or GitHub authentication fails
 
 Complete the native Claude login or `gh auth login` in your own terminal, then restart the primary session.
-Firstmate Duo never writes credentials for you.
+Firstmate Claude never writes credentials for you.
+
+### Bootstrap reports a missing quota-axi
+
+That only happens when your `config/crew-dispatch.json` configures a `quota-balanced` selector.
+Remove that selector to stay native-Claude-only, or install `quota-axi` if you deliberately balance multiple vendors.
 
 ## Limitations
 
-- Firstmate Duo assumes access to both native Claude Code and Pi's OpenAI Codex subscription provider.
+- Firstmate Claude assumes native Claude Code access to Opus, Sonnet, and Haiku.
 - tmux is the reference backend; other retained upstream backends are experimental.
-- Pi model catalogs evolve, so operators may update the public `openai-codex/...` model choice when a configured model is retired.
-- The native Codex CLI, Grok, OpenCode, and other retained upstream adapters are outside the supported Duo setup.
+- The native Codex CLI, Pi, Grok, OpenCode, and other retained upstream adapters are outside the supported Firstmate Claude setup.
 - The distribution does not create GitHub releases or publish packages as part of normal development delivery.
 
 ## Contributing
@@ -231,6 +234,6 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License and attribution
 
-Firstmate Duo is distributed under the MIT License in [`LICENSE`](LICENSE).
+Firstmate Claude is distributed under the MIT License in [`LICENSE`](LICENSE).
 The original upstream copyright and license notice are preserved.
 Upstream Firstmate is maintained at [kunchenguid/firstmate](https://github.com/kunchenguid/firstmate).

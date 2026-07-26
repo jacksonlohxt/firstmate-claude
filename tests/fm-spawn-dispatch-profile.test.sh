@@ -366,23 +366,26 @@ test_pi_threads_model_and_max_effort() {
   pass "pi receives --model and --thinking max profile flags"
 }
 
-test_duo_profile_enforces_provider_mapping() {
-  local rec id out status launch
-  id=profile-duo-pi-z18
-  rec=$(make_spawn_case profile-duo-pi claude "$id")
+test_claude_profile_enforces_native_claude() {
+  local rec id out status launch bad
+  id=profile-claude-native-z18
+  rec=$(make_spawn_case profile-claude-native claude "$id")
   read_case_record "$rec"
-  printf '%s\n' v1 > "$HOME_DIR/config/duo-profile"
+  printf '%s\n' v1 > "$HOME_DIR/config/claude-profile"
 
   out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
-    "$id" "$PROJ_DIR" --harness pi --model openai-codex/gpt-5.4 --effort high)
+    "$id" "$PROJ_DIR" --harness claude --model sonnet --effort high)
   status=$?
-  expect_code 0 "$status" "Duo Pi/OpenAI-Codex profile should succeed"
+  expect_code 0 "$status" "native Claude profile should permit a claude worker"
   launch=$(cat "$LAUNCH_LOG")
-  assert_contains "$launch" "FM_DELEGATED_WORKER=1 pi --model 'openai-codex/gpt-5.4' --thinking 'high'" \
-    "Duo Pi launch lost its provider path or delegated-worker identity"
+  assert_contains "$launch" "FM_DELEGATED_WORKER=1 CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false claude --dangerously-skip-permissions --model 'sonnet' --effort 'high'" \
+    "native Claude launch lost its flags or delegated-worker identity"
 
-  for bad in codex-native pi-unqualified claude-openai; do
-    id="profile-duo-bad-$bad-z19"
+  # Every non-Claude harness and every non-Claude provider model path is refused
+  # before metadata is written, even though the retained upstream adapters remain
+  # in fm-spawn.sh for upstream-sync parity.
+  for bad in codex-native pi-openai grok-native claude-openai; do
+    id="profile-claude-bad-$bad-z19"
     mkdir -p "$HOME_DIR/data/$id"
     printf 'brief\n' > "$HOME_DIR/data/$id/brief.md"
     case "$bad" in
@@ -390,9 +393,13 @@ test_duo_profile_enforces_provider_mapping() {
         out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
           "$id" "$PROJ_DIR" --harness codex --model gpt-5.4 --effort high)
         ;;
-      pi-unqualified)
+      pi-openai)
         out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
-          "$id" "$PROJ_DIR" --harness pi --model gpt-5.4 --effort high)
+          "$id" "$PROJ_DIR" --harness pi --model openai-codex/gpt-5.4 --effort high)
+        ;;
+      grok-native)
+        out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
+          "$id" "$PROJ_DIR" --harness grok --model grok-4 --effort high)
         ;;
       claude-openai)
         out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" \
@@ -400,10 +407,10 @@ test_duo_profile_enforces_provider_mapping() {
         ;;
     esac
     status=$?
-    expect_code 1 "$status" "Duo should reject $bad provider mapping"
-    assert_absent "$HOME_DIR/state/$id.meta" "Duo $bad refusal should happen before metadata"
+    expect_code 1 "$status" "Claude profile should reject $bad"
+    assert_absent "$HOME_DIR/state/$id.meta" "Claude $bad refusal should happen before metadata"
   done
-  pass "Duo profile permits native Claude and Pi/OpenAI-Codex while rejecting other pairings"
+  pass "native Claude profile permits the claude harness while rejecting every non-Claude pairing"
 }
 
 test_batch_forwards_shared_profile_flags() {
@@ -458,7 +465,7 @@ test_grok_omits_invalid_max_reasoning_effort
 test_grok_omits_invalid_xhigh_reasoning_effort
 test_opencode_threads_model_and_ignores_effort_axis
 test_pi_threads_model_and_max_effort
-test_duo_profile_enforces_provider_mapping
+test_claude_profile_enforces_native_claude
 test_batch_forwards_shared_profile_flags
 test_active_dispatch_profile_does_not_block_secondmate_launch
 

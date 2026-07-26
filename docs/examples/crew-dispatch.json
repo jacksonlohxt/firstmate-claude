@@ -3,17 +3,23 @@
     {
       "when": "The task is a narrow mechanical change such as a rename, formatting fix, typo correction, or simple file gathering.",
       "use": { "harness": "claude", "model": "haiku", "effort": "low" },
-      "why": "Use native Claude with the smallest effective model for straightforward work."
+      "why": "Native Claude Haiku at low effort is the smallest effective crew for well-understood mechanical work."
     },
     {
-      "when": "The task is a broad implementation, ambiguous investigation, risky refactor, or other work that benefits from a strong coding model.",
-      "use": [
-        { "harness": "claude", "model": "sonnet", "effort": "high" },
-        { "harness": "pi", "model": "openai-codex/gpt-5.4", "effort": "high" }
-      ],
-      "select": "quota-balanced",
-      "why": "Balance native Claude and OpenAI Codex subscription quota while keeping one worker on the task."
+      "when": "The task is a focused, well-scoped bug fix or small change inside a known area of the code.",
+      "use": { "harness": "claude", "model": "sonnet", "effort": "high" },
+      "why": "Native Claude Sonnet at high effort handles focused fixes without spending Opus."
+    },
+    {
+      "when": "The task is a substantial feature or multi-file implementation with reasonably clear requirements.",
+      "use": { "harness": "claude", "model": "opus", "effort": "high" },
+      "why": "Native Claude Opus at high effort carries substantial implementation work."
+    },
+    {
+      "when": "The task is deep architecture, security-sensitive, or an ambiguous investigation or design where the shape of the work is unclear.",
+      "use": { "harness": "claude", "model": "opus", "effort": "xhigh" },
+      "why": "Native Claude Opus at extra-high effort suits deep, security-sensitive, or ambiguous work."
     }
   ],
-  "default": { "harness": "claude", "model": "sonnet", "effort": "high" }
+  "default": { "harness": "claude", "model": "sonnet", "effort": "medium" }
 }

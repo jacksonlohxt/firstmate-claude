@@ -66,7 +66,7 @@ README.md            public overview and development notes
 skills/              standalone public installer-facing skills, committed; not loaded by firstmate
 bin/                 helper scripts, committed; read each script's header before first use
 .env                 optional X-mode pairing token; LOCAL, gitignored; presence-gates section 14
-config/duo-profile   Firstmate Duo provider-policy marker; LOCAL, gitignored; `v1` enforces native Claude plus Pi/OpenAI-Codex launches and is inherited by secondmate homes
+config/claude-profile   Firstmate Claude native-provider marker; LOCAL, gitignored; `v1` enforces native-Claude-only launches and is inherited by secondmate homes
 config/crew-harness  crewmate harness override; LOCAL, gitignored; absent or "default" = same as firstmate. Inherited as the literal file: a concrete primary adapter value also controls a secondmate home's own crewmates (section 4)
 config/crew-dispatch.json  optional crewmate dispatch profiles; LOCAL, gitignored; firstmate-maintained but human-editable natural-language rules that choose a per-task harness/model/effort profile (section 4). Inherited by secondmate homes
 config/secondmate-harness  harness the PRIMARY uses to launch SECONDMATE agents, optionally followed by a model and effort token on the same line ("<harness> [<model>] [<effort>]"; section 4); LOCAL, gitignored; absent or "default" harness falls back to config/crew-harness then firstmate's own. The primary's own setting; NOT inherited into secondmate homes (secondmates do not spawn secondmates)
@@ -159,8 +159,8 @@ A silent bootstrap section needs no action; for any printed actionable diagnosti
 ## 4. Harness and runtime dispatch
 
 Load `harness-adapters` before every spawn or recovery and before trust handling, skill invocation, interrupt, exit, resume, or adapter verification.
-The upstream-compatible adapters are `claude`, `codex`, `opencode`, `pi`, and `grok`, but the supported Firstmate Duo product surface is native `claude` for Claude models and `pi` with an explicit `openai-codex/...` model for OpenAI work.
-When `config/duo-profile` is active, `fm-spawn.sh` enforces that mapping and rejects every other harness or provider pairing.
+The upstream-compatible adapters are `claude`, `codex`, `opencode`, `pi`, and `grok`, but the supported Firstmate Claude product surface is native `claude` only; the other adapters are retained for upstream-sync parity and sit outside the supported surface.
+When `config/claude-profile` is active, `fm-spawn.sh` enforces native-Claude-only launches and rejects every non-Claude harness or provider-qualified model.
 If configured harness data names an unverified adapter, report it and fall back only to a verified adapter rather than launching it.
 
 `docs/configuration.md` owns dispatch-profile and runtime-backend schemas, `bin/fm-dispatch-select.sh` owns selector mechanics, `bin/fm-harness.sh` owns static resolution, and `bin/fm-spawn.sh` owns launch flags and fail-closed validation.

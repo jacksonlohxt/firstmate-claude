@@ -284,7 +284,7 @@ missing tasks-axi is required by default^1^-^1^-^exact^MISSING: tasks-axi (insta
 incompatible tasks-axi is required by default^1^0.1.0^1^-^exact^MISSING: tasks-axi (install: npm install -g tasks-axi)^
 tasks-axi without archive-body is required by default^1^0.1.2:noarchive^1^-^exact^MISSING: tasks-axi (install: npm install -g tasks-axi)^
 tasks-axi without multi-id mv is required by default^1^0.2.2:nomulti^1^-^exact^MISSING: tasks-axi (install: npm install -g tasks-axi)^
-missing quota-axi is required by default^1^0.1.1^0^manual^exact^MISSING: quota-axi (install: npm install -g quota-axi)^
+missing quota-axi is silent without a quota-balanced selector^1^0.1.1^0^manual^empty^^
 manual backlog backend still requires missing tasks-axi^1^-^1^manual^exact^MISSING: tasks-axi (install: npm install -g tasks-axi)^
 manual backlog backend suppresses tasks-axi availability^1^0.1.1^1^manual^empty^^
 ROWS
@@ -798,6 +798,7 @@ test_crew_dispatch_validation() {
     esac
   done <<'ROWS'
 malformed dispatch config is flagged^{"rules":[^exact^CREW_DISPATCH: invalid config/crew-dispatch.json - malformed JSON
+native-Claude default dispatch is accepted^{"rules":[{"when":"fix","use":{"harness":"claude","model":"sonnet","effort":"high"}},{"when":"feature","use":{"harness":"claude","model":"opus","effort":"xhigh"}}],"default":{"harness":"claude","model":"sonnet","effort":"medium"}}^empty^
 unverified dispatch harness is flagged^{"rules":[{"when":"anything","use":{"harness":"spaceship"}}],"default":{"harness":"codex"}}^exact^CREW_DISPATCH: invalid config/crew-dispatch.json - unverified harness: spaceship
 unsupported codex max effort is flagged^{"rules":[{"when":"big feature","use":{"harness":"codex","model":"gpt-5","effort":"max"}}]}^exact^CREW_DISPATCH: invalid config/crew-dispatch.json - invalid effort: codex:max
 unsupported grok max effort is flagged^{"rules":[{"when":"deep current work","use":{"harness":"grok","model":"grok-4","effort":"max"}}]}^exact^CREW_DISPATCH: invalid config/crew-dispatch.json - invalid effort: grok:max
@@ -812,6 +813,71 @@ unknown select is flagged^{"rules":[{"when":"big feature","use":[{"harness":"cla
 array profile unsupported effort is flagged^{"rules":[{"when":"big feature","use":[{"harness":"codex","effort":"max"}]}]}^exact^CREW_DISPATCH: invalid config/crew-dispatch.json - invalid effort: codex:max
 ROWS
   pass "bootstrap validates crew-dispatch.json and reports malformed or unverified configs"
+}
+
+# quota-axi is a bootstrap tool only when a quota-balanced selector is configured.
+run_quota_axi_case() {
+  local dispatch=$1 quota=$2 case_dir fakebin out
+  case_dir=$(mktemp -d "$TMP_ROOT/quota-axi.XXXXXX")
+  mkdir -p "$case_dir/home/config"
+  printf '%s\n' manual > "$case_dir/home/config/backlog-backend"
+  [ -z "$dispatch" ] || printf '%s\n' "$dispatch" > "$case_dir/home/config/crew-dispatch.json"
+  fakebin=$(make_fake_toolchain "$case_dir")
+  add_real_jq "$fakebin"
+  [ "$quota" = present ] || rm -f "$fakebin/quota-axi"
+  PATH="$fakebin:$BASE_PATH" FM_HOME="$case_dir/home" FM_ROOT_OVERRIDE="$case_dir/home" \
+    FM_FAKE_TREEHOUSE_LEASE_HELP=1 "$ROOT/bin/fm-bootstrap.sh"
+}
+
+test_quota_axi_required_only_with_quota_balanced() {
+  local qb='{"rules":[{"when":"broad","use":[{"harness":"claude","model":"sonnet","effort":"high"},{"harness":"codex","model":"gpt-5","effort":"high"}],"select":"quota-balanced"}],"default":{"harness":"claude","model":"sonnet","effort":"high"}}'
+  local claude_only='{"rules":[{"when":"fix","use":{"harness":"claude","model":"sonnet","effort":"high"}}],"default":{"harness":"claude","model":"haiku","effort":"low"}}'
+  local out
+
+  out=$(run_quota_axi_case "$qb" absent)
+  printf '%s\n' "$out" | grep -Fx 'MISSING: quota-axi (install: npm install -g quota-axi)' >/dev/null \
+    || fail "quota-balanced selector with absent quota-axi did not report MISSING: quota-axi (got: $out)"
+
+  out=$(run_quota_axi_case "$qb" present)
+  printf '%s\n' "$out" | grep -F 'quota-axi' >/dev/null \
+    && fail "quota-balanced selector with present quota-axi should be silent about quota-axi (got: $out)"
+
+  out=$(run_quota_axi_case "$claude_only" absent)
+  printf '%s\n' "$out" | grep -F 'quota-axi' >/dev/null \
+    && fail "native-Claude dispatch without quota-balanced must not require quota-axi (got: $out)"
+
+  out=$(run_quota_axi_case "" absent)
+  printf '%s\n' "$out" | grep -F 'quota-axi' >/dev/null \
+    && fail "a home with no dispatch config must not require quota-axi (got: $out)"
+
+  pass "quota-axi is required only when a quota-balanced dispatch selector is configured"
+}
+
+test_claude_profile_refuses_non_claude_dispatch() {
+  local case_dir fakebin out
+  case_dir=$(mktemp -d "$TMP_ROOT/claude-profile.XXXXXX")
+  mkdir -p "$case_dir/home/config"
+  printf '%s\n' manual > "$case_dir/home/config/backlog-backend"
+  printf '%s\n' v1 > "$case_dir/home/config/claude-profile"
+
+  # A native-Claude dispatch under the marker is accepted.
+  printf '%s\n' '{"rules":[{"when":"fix","use":{"harness":"claude","model":"sonnet","effort":"high"}}],"default":{"harness":"claude","model":"haiku","effort":"low"}}' \
+    > "$case_dir/home/config/crew-dispatch.json"
+  fakebin=$(make_fake_toolchain "$case_dir")
+  add_real_jq "$fakebin"
+  out=$(PATH="$fakebin:$BASE_PATH" FM_HOME="$case_dir/home" FM_ROOT_OVERRIDE="$case_dir/home" \
+    FM_FAKE_TREEHOUSE_LEASE_HELP=1 "$ROOT/bin/fm-bootstrap.sh")
+  [ -z "$out" ] || fail "native-Claude dispatch under claude-profile should be silent (got: $out)"
+
+  # A non-Claude harness in the dispatch config is refused loudly at startup.
+  printf '%s\n' '{"rules":[{"when":"fix","use":{"harness":"codex","model":"gpt-5","effort":"high"}}],"default":{"harness":"claude","model":"haiku","effort":"low"}}' \
+    > "$case_dir/home/config/crew-dispatch.json"
+  out=$(PATH="$fakebin:$BASE_PATH" FM_HOME="$case_dir/home" FM_ROOT_OVERRIDE="$case_dir/home" \
+    FM_FAKE_TREEHOUSE_LEASE_HELP=1 "$ROOT/bin/fm-bootstrap.sh")
+  printf '%s\n' "$out" | grep -Fx 'CREW_DISPATCH: invalid config/crew-dispatch.json - config/claude-profile=v1 requires the native claude harness, but found: codex' >/dev/null \
+    || fail "claude-profile=v1 did not refuse a non-Claude dispatch harness (got: $out)"
+
+  pass "config/claude-profile=v1 refuses non-Claude dispatch profiles at startup"
 }
 
 test_bootstrap_reporting
@@ -836,3 +902,5 @@ test_routine_bootstrap_contract_runs_under_system_bash
 test_bootstrap_info_is_no_load_and_actionable_lines_trigger
 test_crew_dispatch_active_rules_are_verbose_bootstrap_info
 test_crew_dispatch_validation
+test_quota_axi_required_only_with_quota_balanced
+test_claude_profile_refuses_non_claude_dispatch

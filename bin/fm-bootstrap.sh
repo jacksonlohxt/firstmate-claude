@@ -48,13 +48,17 @@
 #          no-mistakes is required only when this home has an explicit
 #          no-mistakes project or task override, and is also MISSING then when
 #          its installed version is older than 1.31.2.
-#          tasks-axi and quota-axi are required bootstrap tools (same class as
-#          lavish-axi). tasks-axi is also version and feature gated (0.1.1+
-#          with update --archive-body and mv [<id>...]); an installed but
-#          incompatible build reports MISSING like no-mistakes. A compatible
-#          tasks-axi default backend is silent. quota-axi is required because
-#          crew-dispatch quota-balanced may call it; fm-dispatch-select.sh still
-#          degrades at runtime when quota data is unavailable.
+#          tasks-axi is a required bootstrap tool (same class as lavish-axi). It
+#          is version and feature gated (0.1.1+ with update --archive-body and
+#          mv [<id>...]); an installed but incompatible build reports MISSING like
+#          no-mistakes. A compatible tasks-axi default backend is silent.
+#          quota-axi is required only when this home's config/crew-dispatch.json
+#          actually configures a quota-balanced selector (the only selector that
+#          calls it); the native-Claude default dispatch profile does not, so a
+#          Claude-only home never needs quota-axi. When a quota-balanced selector
+#          is configured, an absent quota-axi reports MISSING;
+#          fm-dispatch-select.sh still degrades at runtime when quota data is
+#          unavailable.
 #          X mode is OPTIONAL and inert unless FM_HOME/.env has a non-empty
 #          FMX_PAIRING_TOKEN. When opted in, bootstrap requires curl+jq, writes
 #          the relay poll shim and 30s cadence config, and prints an FMX line.
@@ -512,7 +516,7 @@ missing_tool_diagnostic() {
 # fm_backend_required_tools (bin/fm-backend.sh). So a herdr/zellij/cmux home is
 # never told tmux is missing, and only orca drops treehouse. A backend value with
 # no verified dependency set is reported before the universal checks continue.
-COMMON_TOOLS="node git gh gh-axi chrome-devtools-axi lavish-axi tasks-axi quota-axi"
+COMMON_TOOLS="node git gh gh-axi chrome-devtools-axi lavish-axi tasks-axi"
 BACKEND=$(fm_backend_name)
 BACKEND_VALID=1
 if ! BACKEND_TOOLS=$(fm_backend_required_tools "$BACKEND"); then
@@ -560,6 +564,20 @@ home_requires_no_mistakes() {
     [ "$(sed -n '1p' "$override")" = no-mistakes ] && return 0
   done
   return 1
+}
+
+# quota-axi is only reached by the quota-balanced dispatch selector. A home needs
+# it as a bootstrap tool only when its config/crew-dispatch.json actually
+# configures that selector. The native-Claude default profile does not, so a
+# Claude-only home never requires quota-axi. A malformed or unreadable dispatch
+# file is treated as not requiring it here; crew_dispatch_validate reports the
+# malformed JSON separately.
+home_requires_quota_axi() {
+  local file="$CONFIG/crew-dispatch.json"
+  [ -f "$file" ] && [ ! -L "$file" ] || return 1
+  command -v jq >/dev/null 2>&1 || return 1
+  jq -e '[(.rules // [])[]? | .select? // empty | select(. == "quota-balanced")] | length > 0' \
+    "$file" >/dev/null 2>&1
 }
 
 x_mode_write_if_changed() {
@@ -779,6 +797,27 @@ crew_dispatch_validate() {
     echo "CREW_DISPATCH: invalid config/crew-dispatch.json - $err"
     return 0
   fi
+  # When the native-Claude profile marker is active, every dispatch harness must
+  # be claude. This mirrors fm-spawn.sh's spawn-time refusal at config-validation
+  # time so a Claude-only home surfaces a non-Claude dispatch profile loudly at
+  # startup instead of only when a worker launch is attempted.
+  if [ "$(sed -n '1p' "$CONFIG/claude-profile" 2>/dev/null)" = v1 ]; then
+    local nonclaude
+    nonclaude=$(jq -r '
+      def use_profiles($u):
+        if ($u | type) == "array" then $u
+        elif ($u | type) == "object" then [$u]
+        else []
+        end;
+      ([(.rules // [])[]? | use_profiles(.use?)[]?.harness] + [.default?.harness?]
+        | map(select(. != null and . != "claude"))
+        | unique | join(", "))
+    ' "$file" 2>/dev/null || true)
+    if [ -n "$nonclaude" ]; then
+      echo "CREW_DISPATCH: invalid config/crew-dispatch.json - config/claude-profile=v1 requires the native claude harness, but found: $nonclaude"
+      return 0
+    fi
+  fi
   if [ "${FM_BOOTSTRAP_VERBOSE_FACTS:-0}" = 1 ]; then
     jq -r '
     def profile($p):
@@ -846,6 +885,9 @@ if home_requires_no_mistakes; then
   if ! command -v no-mistakes >/dev/null 2>&1 || ! no_mistakes_compatible; then
     echo "MISSING: no-mistakes (install: $(install_cmd no-mistakes))"
   fi
+fi
+if home_requires_quota_axi && ! command -v quota-axi >/dev/null 2>&1; then
+  missing_tool_diagnostic quota-axi
 fi
 if command -v tasks-axi >/dev/null 2>&1 && ! fm_tasks_axi_compatible; then
   echo "MISSING: tasks-axi (install: $(install_cmd tasks-axi))"

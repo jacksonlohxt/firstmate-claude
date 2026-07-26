@@ -6,10 +6,10 @@ The files and environment variables you set to operate firstmate.
 
 The shared orchestrator behavior lives in [`AGENTS.md`](../AGENTS.md) - edit it like any prompt when the fleet is empty, or dispatch shared-repo edits to a crewmate while tasks are in flight.
 
-## Firstmate Duo setup
+## Firstmate Claude setup
 
-Run `bin/fm-duo-setup.sh` once for each primary operational home before first launch.
-It installs the public files under `docs/examples/` as gitignored local `config/duo-profile`, `config/crew-harness`, `config/secondmate-harness`, and `config/crew-dispatch.json`.
+Run `bin/fm-claude-setup.sh` once for each primary operational home before first launch.
+It installs the public files under `docs/examples/` as gitignored local `config/claude-profile`, `config/crew-harness`, `config/secondmate-harness`, and `config/crew-dispatch.json`.
 Repeated runs leave matching files byte-identical, while a divergent existing file is reported and never overwritten.
 The script writes no credentials, private fleet records, project clones, or operational history; `--check` validates an existing setup without writing anything.
 
@@ -173,17 +173,17 @@ The full cmux home label also includes a short hash of the resolved `FM_ROOT` pa
 
 ## Harness support
 
-The supported Firstmate Duo product surface is native Claude Code for Claude models and Pi with an explicit `openai-codex/...` provider path for OpenAI Codex subscription models.
-`config/duo-profile=v1` makes `fm-spawn.sh` enforce that mapping for the primary's second mate and inherited worker launches.
-The default second mate is native Claude Sonnet at high effort, and the public dispatch example balances native Claude and Pi/OpenAI-Codex workers without requiring the native Codex CLI or Grok.
-The retained upstream adapters for codex, opencode, and grok reduce synchronization divergence but are outside the supported Duo setup.
+The supported Firstmate Claude product surface is native Claude Code only; workers run on Opus, Sonnet, or Haiku according to task complexity while keeping the smallest effective crew.
+`config/claude-profile=v1` makes `fm-spawn.sh` enforce native-Claude-only launches for the primary's second mate and inherited worker launches, refusing any non-Claude harness or provider-qualified model.
+The default second mate is native Claude Sonnet at high effort, and the public dispatch example routes only native Claude workers across Opus, Sonnet, and Haiku without requiring Pi, the native Codex CLI, Grok, or quota balancing.
+The retained upstream adapters for codex, opencode, pi, and grok reduce synchronization divergence but are outside the supported Firstmate Claude setup.
 claude, codex, opencode, pi, and grok are all empirically verified upstream adapters; new harnesses get verified through a supervised trial task before joining the set.
 The verified adapter knowledge - busy signatures, interrupt and exit commands, skill-invocation syntax, and per-harness quirks - lives in [`.agents/skills/harness-adapters/SKILL.md`](../.agents/skills/harness-adapters/SKILL.md).
 Launch mechanics, including the verified command templates, live in [`bin/fm-spawn.sh`](../bin/fm-spawn.sh).
 Primary-session turn-end guard integrations for verified harnesses are tracked as repo-level hook files and documented in [`docs/turnend-guard.md`](turnend-guard.md).
 Primary-session watcher wake protocols are rendered at session start by [`bin/fm-supervision-instructions.sh`](../bin/fm-supervision-instructions.sh) from [`docs/supervision-protocols/`](supervision-protocols/).
 Claude and Grok use background-notify cycles, Codex uses bounded foreground checkpoints, Pi uses its two tracked primary extensions, and OpenCode uses its TUI plugin.
-`config/duo-profile` is a local, gitignored marker whose supported value is `v1`; it is inherited by secondmate homes so the same provider policy governs their workers.
+`config/claude-profile` is a local, gitignored marker whose supported value is `v1`; it is inherited by secondmate homes so the same native-Claude-only policy governs their workers.
 `config/crew-harness` is a local, gitignored file containing one adapter name for crewmate and scout launches.
 When it is absent or contains `default`, crewmates mirror the firstmate's own harness.
 `config/secondmate-harness` is a separate local, gitignored file containing the adapter the primary uses to launch secondmate agents, optionally followed by model and effort tokens on the same line.
@@ -228,13 +228,14 @@ This section is the single owner of the canonical schema and its per-field seman
 Per rule, `when` and `use` are required.
 `use` may be a single profile object or an ordered array of profile objects; the single-object form stays fully backward-compatible, and every profile needs `harness`.
 `use.model`, `use.effort`, and `why` are optional.
-`select` is optional and currently supports `quota-balanced`.
+`select` is optional and currently supports `quota-balanced`, an advanced multi-vendor selector that the native-Claude default profile does not use.
 Absent `select` means use the first array element, or the only object in the single-object form; the first array element is the deterministic tie-break and the ultimate fallback.
 `default` is optional.
 An omitted model or effort means the selected harness uses its own default for that axis.
 If a selected profile carries an effort value the chosen harness does not accept, `fm-spawn.sh` records the requested `effort=` in task meta for traceability but omits the launch flag, and bootstrap reports the invalid harness/effort pair as a `CREW_DISPATCH` diagnostic when it is visible in the file.
 `quota-balanced` selection is deterministic and implemented by `bin/fm-dispatch-select.sh`, whose header owns the general-window rules, the 20 point stale-clear freshness margin, vendor-availability handling, and the degrade-to-first-element fallbacks; quota trouble never blocks dispatch.
-The tracked [`docs/examples/crew-dispatch.json`](examples/crew-dispatch.json) is the public Duo default installed by `bin/fm-duo-setup.sh`; it contains no captain-specific preferences or credentials.
+It is retained for operators who deliberately configure multi-vendor balancing; `quota-axi` becomes a required bootstrap tool only for a home whose `config/crew-dispatch.json` actually uses it (see "Toolchain").
+The tracked [`docs/examples/crew-dispatch.json`](examples/crew-dispatch.json) is the public native-Claude-only default installed by `bin/fm-claude-setup.sh`; it routes only native Claude workers across Opus, Sonnet, and Haiku, uses no `select`, and contains no captain-specific preferences or credentials.
 When the file exists, bootstrap validates it with `jq`.
 Valid files stay silent by default; with `FM_BOOTSTRAP_VERBOSE_FACTS=1`, bootstrap emits `BOOTSTRAP_INFO: crew dispatch active config/crew-dispatch.json` plus one `BOOTSTRAP_INFO:` fact per rule and default profile.
 Malformed JSON, an unverified harness, a malformed array profile, an unknown `select`, or an effort value unsupported by that harness is reported as `CREW_DISPATCH: invalid config/crew-dispatch.json - ...`; missing `jq` is reported through the normal `MISSING: jq` install-consent flow.
@@ -247,10 +248,10 @@ Secondmate homes inherit this file from the primary, so a secondmate's own crewm
 On session start the first mate detects what its required toolchain is missing or too old and lists each problem with either an exact install command or manual instructions.
 It installs automatically supported tools only after you say go; manual-only tools remain for you to install from the printed instructions.
 Required tools come in two parts: a universal toolchain every home needs regardless of backend, and a per-backend delta that follows the runtime backend actually resolved for this home.
-The universal toolchain is node, git, gh with GitHub auth via `gh auth login`, gh-axi, chrome-devtools-axi, lavish-axi, compatible tasks-axi per "Backlog backend" above, and quota-axi.
+The universal toolchain is node, git, gh with GitHub auth via `gh auth login`, gh-axi, chrome-devtools-axi, lavish-axi, and compatible tasks-axi per "Backlog backend" above.
 No-mistakes v1.31.2 or newer becomes required when the home contains an explicit `no-mistakes` project or task override; a direct-PR-only home is not blocked by that optional pipeline tool being absent.
 This section is the single owner of that universal toolchain list; backend guides' prerequisites point here and add only their backend-specific tools.
-In that list, the conditional no-mistakes tool runs its opt-in validation pipeline, gh-axi, chrome-devtools-axi, and lavish-axi cover GitHub, browser, and rich-review operations, and tasks-axi plus quota-axi back backlog mutations and quota-balanced dispatch.
+In that list, the conditional no-mistakes tool runs its opt-in validation pipeline, gh-axi, chrome-devtools-axi, and lavish-axi cover GitHub, browser, and rich-review operations, and tasks-axi backs routine backlog mutations.
 The per-backend delta is required only for the backend resolved from `FM_BACKEND`, then `config/backend`, then runtime auto-detection, then default `tmux`, so a home is never told to install a tool an inactive backend or feature would need.
 That delta is owned in code by `fm_backend_required_tools` in `bin/fm-backend.sh`: the resolved backend's own session-provider CLI (`tmux`, `herdr`, `zellij`, `orca`, or `cmux`), `jq` for the JSON-emitting experimental adapters (`herdr`, `zellij`, `cmux`) whose spawn and liveness paths parse the backend's JSON output, and the `treehouse` worktree provider for every session-provider-only backend (`tmux`, `herdr`, `zellij`, `cmux`).
 Backend tool availability uses the adapter's own executable resolver, so bootstrap and spawn agree on supported non-`PATH` locations such as cmux's bundled CLI.
@@ -259,9 +260,10 @@ Orca provides both the task worktree and terminal endpoint (see "Runtime backend
 A herdr, zellij, or cmux home is therefore never told `tmux` is missing, and the `treehouse` durable-lease upgrade check runs only for the backends that actually use treehouse.
 When `config/crew-dispatch.json` exists, bootstrap also requires `jq` for dispatch profile validation.
 When X mode is opted in, bootstrap also requires `curl` and `jq` before arming the relay poll shim.
-`tasks-axi` and `quota-axi` are required bootstrap tools in every profile, the same class as `lavish-axi`.
+`tasks-axi` is a required bootstrap tool in every profile, the same class as `lavish-axi`.
 An absent or incompatible `tasks-axi` reports `MISSING: tasks-axi (install: npm install -g tasks-axi)`; when `config/backlog-backend` is not `manual` and compatible `tasks-axi` is on `PATH`, bootstrap stays silent and firstmate uses its verbs for routine backlog mutations, otherwise it hand-edits `data/backlog.md` until installation is approved and completed.
-An absent `quota-axi` reports `MISSING: quota-axi (install: npm install -g quota-axi)`; `bin/fm-dispatch-select.sh` still degrades to the first profile at runtime when quota data is unavailable.
+`quota-axi` is required only when `config/crew-dispatch.json` actually configures a `quota-balanced` selector, the only path that calls it; the native-Claude default profile does not, so a Claude-only home never needs it.
+When a `quota-balanced` selector is configured, an absent `quota-axi` reports `MISSING: quota-axi (install: npm install -g quota-axi)`; `bin/fm-dispatch-select.sh` still degrades to the first profile at runtime when quota data is unavailable.
 Bootstrap also reports a `TANGLE:` line when `FM_ROOT` is on a named non-default branch; follow the printed checkout remediation rather than treating it as an installable tool problem.
 In a read-only session that did not get the fleet lock, the same line is advisory and omits the checkout command.
 The locked session-start bootstrap step also runs a best-effort project clone refresh through `fm-fleet-sync.sh`.
@@ -277,7 +279,7 @@ When a running home advances and its loaded instruction surface (`AGENTS.md`, `b
 If that send fails, bootstrap keeps an idempotent retry marker and emits `NUDGE_SECONDMATES:` with the failure reason.
 The same bootstrap run emits `SECONDMATE_LIVENESS:` only when a live secondmate endpoint is skipped or respawn fails; already-live and successfully respawned endpoints are handled silently.
 For a mid-session inherited local-material edit where tracked-file sync is not needed, run `bin/fm-config-push.sh`.
-It uses the same live secondmate discovery and propagation helper as bootstrap, prints each live home's `duo-profile`, `crew-dispatch.json`, `crew-harness`, `backlog-backend`, `herdr-presentation-spaces`, and `data/captain-shared.md` result as `pushed`, `unchanged`, `skipped`, or `error`, and exits non-zero for real propagation errors or config-reread send failures.
+It uses the same live secondmate discovery and propagation helper as bootstrap, prints each live home's `claude-profile`, `crew-dispatch.json`, `crew-harness`, `backlog-backend`, `herdr-presentation-spaces`, and `data/captain-shared.md` result as `pushed`, `unchanged`, `skipped`, or `error`, and exits non-zero for real propagation errors or config-reread send failures.
 When an allowlisted config item changes for an already-running home, it sends the literal-content reread pointer described in [`secondmate-provisioning`](../.agents/skills/secondmate-provisioning/SKILL.md); unchanged allowlisted config sends no pointer unless a previous delivery is pending.
 The locked bootstrap inheritance pass uses the same per-home changed-set and reread path for already-running homes; see `secondmate-provisioning` for the single contract owner.
 That live discovery starts from `state/*.meta` records with `kind=secondmate`; `data/secondmates.md` only backfills `home=` for older or incomplete meta records.
